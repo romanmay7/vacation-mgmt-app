@@ -1,15 +1,7 @@
-# Test Phase 3:
+# Test Phase 4:
 
-Start /frontend (npm run dev) and open http://localhost:5173.
+Run npm test in /backend to confirm existing + new leave-balance tests pass.
 
-Auth Guard Check: Manually navigate to /calendar, /my-vacations, and /validator while logged out — confirm every route redirects to /login.
+Log in as Alice: verify the Leave Balance card updates live when submitting a request, verify Working Days excludes Fri/Sat, and try requesting > 20 working days (confirm blocked).
 
-Requester Flow (alice@company.com):
-
-Submit a valid vacation request, try submitting an overlapping or past-date request (verify clear error message), edit the pending request, and cancel a test request.
-
-Open /calendar: verify today is highlighted, Approved vs Pending colors are distinct, Rejected is hidden, and clicking an item shows details with no Approve/Reject buttons.
-
-Validator Flow (validator@company.com):
-
-Filter by PENDING and by user, test pagination, reject a request without a comment (verify blocked), reject with a comment, and approve another request directly from the /calendar modal.
+Log in as Validator: inspect a request overlapping an already-approved vacation to confirm the Team Coverage Warning and Audit Trail Timeline appear in the modal, then test both Export CSV and Download .ics.
