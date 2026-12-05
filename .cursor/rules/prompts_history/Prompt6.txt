@@ -1,0 +1,23 @@
+Write a thorough, well-structured root `README.md` covering every evaluation criterion in the assignment:
+1. **Project Overview & Architecture**: Monorepo structure (`/backend` with Node.js + Common Event Framework + TypeORM + PostgreSQL; `/frontend` with Vue 3 + Pinia + Vue Router + Axios + shadcn-vue + Tailwind CSS).
+2. **Prerequisites & Setup Instructions** (native PostgreSQL without Docker):
+   - Exact commands to create the DB, configure `.env` in `/backend` and `/frontend`, install dependencies, run `npm run seed`, and start backend & frontend independently.
+   - Table of seeded demo credentials (`validator@company.com`, `alice@company.com`, `bob@company.com`, `charlie@company.com` with password `Password123!`).
+   - List available API endpoints and add a couple of sample api requests via curl/postman and their expected outcome
+   - Add section about security , JWT ,CORS configuration etc
+3. **Running Automated Tests**: Exact command (`cd backend && npm test`) and summary of all covered business rules.
+4. **5 Custom Features** (for each: *What it does*, *Why it matters*, and *How to try it* step-by-step):
+   - Working-Day Calculator (Fri–Sat weekend exclusion)
+   - Annual Leave Allowance & Balance Enforcement
+   - Team Coverage / Overlap Conflict Warnings for Validators
+   - Request Audit Trail / Activity Timeline
+   - CSV Report & iCal (`.ics`) Calendar Export
+5. **Key Technical Decisions & Trade-offs**:
+   - Structuring Common Event Framework handlers cleanly without Express.js or the Command pattern.
+   - Storing `YYYY-MM-DD` date strings in PostgreSQL `DATE` columns to eliminate timezone off-by-one bugs.
+   - Inclusive date-interval overlap detection (`existing.startDate <= newEnd AND existing.endDate >= newStart`).
+6. **Known Limitations & Future Improvements** (e.g., public holiday calendar integration, email/webhook notifications, refresh tokens).
+7. **How I Used AI (Cursor)**:
+   - Describe the `.cursor/rules` + milestone-by-milestone workflow.Mention `./developer_log` which includes prompts i used with Cursor
+   - Mention that i also have used Gemini to help me format and refine my prompts making them more optimal.
+   - Include a concrete section **"Example Where I Corrected the AI"**: document a specific real catch from this build (e.g., preventing Cursor from using Express-style routing/middleware or correcting UTC `Date` parsing that shifted `YYYY-MM-DD` boundaries by one day).
