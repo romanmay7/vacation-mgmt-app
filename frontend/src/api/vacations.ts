@@ -1,5 +1,12 @@
 import { api } from "./client";
-import type { PaginatedVacations, Vacation, VacationStatus } from "@/types/api";
+import type {
+  FileExport,
+  LeaveBalance,
+  PaginatedVacations,
+  Vacation,
+  VacationActivity,
+  VacationStatus,
+} from "@/types/api";
 
 export async function createVacation(input: {
   startDate: string;
@@ -49,5 +56,33 @@ export async function rejectVacation(id: string, comment: string): Promise<Vacat
 
 export async function listCalendar(from: string, to: string): Promise<Vacation[]> {
   const { data } = await api.get<Vacation[]>("/vacations/calendar", { params: { from, to } });
+  return data;
+}
+
+export async function getBalance(): Promise<LeaveBalance> {
+  const { data } = await api.get<LeaveBalance>("/vacations/balance");
+  return data;
+}
+
+export async function getActivity(id: string): Promise<VacationActivity[]> {
+  const { data } = await api.get<VacationActivity[]>(`/vacations/${id}/activity`);
+  return data;
+}
+
+export async function exportCsv(params: {
+  status?: VacationStatus;
+  userId?: string;
+}): Promise<FileExport> {
+  const { data } = await api.get<FileExport>("/vacations/export", { params });
+  return data;
+}
+
+export async function exportCalendarIcs(from: string, to: string): Promise<FileExport> {
+  const { data } = await api.get<FileExport>("/vacations/calendar.ics", { params: { from, to } });
+  return data;
+}
+
+export async function exportRequestIcs(id: string): Promise<FileExport> {
+  const { data } = await api.get<FileExport>(`/vacations/${id}/ics`);
   return data;
 }

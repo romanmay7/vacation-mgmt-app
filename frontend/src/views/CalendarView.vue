@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import VacationDetailDialog from "@/components/VacationDetailDialog.vue";
-import { listCalendar } from "@/api/vacations";
+import { exportCalendarIcs, listCalendar } from "@/api/vacations";
+import { downloadTextFile } from "@/lib/download";
 import { apiErrorMessage } from "@/lib/errors";
 import {
   WEEKDAY_LABELS,
@@ -26,6 +28,7 @@ const loading = ref(false);
 const error = ref("");
 const selected = ref<Vacation | null>(null);
 const dialogOpen = ref(false);
+const exporting = ref(false);
 
 const days = computed(() => (view.value === "month" ? monthGrid(cursor.value) : weekDays(cursor.value)));
 const rangeFrom = computed(() => formatYmd(days.value[0]));
@@ -98,6 +101,20 @@ function openVacation(vacation: Vacation): void {
   dialogOpen.value = true;
 }
 
+async function downloadIcs(): Promise<void> {
+  exporting.value = true;
+  error.value = "";
+  try {
+    const file = await exportCalendarIcs(rangeFrom.value, rangeTo.value);
+    downloadTextFile(file.filename, file.content, file.mimeType);
+    toast.success("Calendar downloaded");
+  } catch (err) {
+    error.value = apiErrorMessage(err);
+  } finally {
+    exporting.value = false;
+  }
+}
+
 watch([view, cursor], () => {
   void load();
 }, { immediate: true });
@@ -118,6 +135,9 @@ watch([view, cursor], () => {
         <Button variant="outline" size="sm" @click="goPrevious">Previous</Button>
         <Button variant="outline" size="sm" @click="goToday">Today</Button>
         <Button variant="outline" size="sm" @click="goNext">Next</Button>
+        <Button variant="outline" size="sm" :disabled="exporting" @click="downloadIcs">
+          {{ exporting ? "Preparing..." : "Download .ics" }}
+        </Button>
       </div>
     </div>
 

@@ -1,0 +1,13 @@
+Employee,Start date,End date,Working days,Calendar days,Status,Reason,Comment
+Charlie Patel,2027-01-19,2027-01-23,4,5,PENDING,Family trip,
+Charlie Patel,2027-01-12,2027-01-13,2,2,REJECTED,Long weekend,Please keep this week available for the launch.
+Bob Ramirez,2027-01-05,2027-01-09,4,5,APPROVED,Winter break,Looks good for January.
+Charlie Patel,2026-12-28,2026-12-31,4,4,APPROVED,Year-end rest,Approved.
+Alice Nguyen,2026-12-22,2026-12-24,3,3,PENDING,Holiday travel,
+Bob Ramirez,2026-12-10,2026-12-12,2,3,PENDING,Medical appointment,
+Alice Nguyen,2026-12-08,2026-12-12,4,5,APPROVED,Family visit,Approved. Coverage is in place.
+Bob Ramirez,2026-12-08,2026-12-08,1,1,PENDING,day off,
+Alice Nguyen,2026-12-07,2026-12-07,1,1,PENDING,day off,
+Alice Nguyen,2026-12-05,2026-12-05,0,1,PENDING,day off,
+Bob Ramirez,2026-12-01,2026-12-03,3,3,REJECTED,Personal day cluster,Too many overlapping absences that week.
+Alice Nguyen,2026-11-10,2026-11-14,4,5,REJECTED,Conference recovery days,Team delivery week — please pick another range.

@@ -1,0 +1,22 @@
+Implement 5 cohesive custom features across `/backend` and `/frontend` (keep backend on Common Event Framework, NO Express, NO Docker, NO Command pattern):
+
+1. **Business-Day Calculator (Excluding Fri–Sat Weekend)**:
+   - Add a shared/backend utility calculating working days excluding Saturday and Sunday ( workweek) alongside total calendar days.
+   - Display live working-day count in the Requester creation/edit form and inside all request lists and calendar detail modals.
+
+2. **Annual Leave Allowance & Balance Tracker**:
+   - Track each Requester's `annualAllowanceDays` (default 20), `usedDays` (`APPROVED` working days), `pendingDays` (`PENDING` working days), and `remainingDays`.
+   - Enforce in `VacationService` that a new or edited request cannot exceed `remainingDays` (add a unit test for this rule).
+   - Display a clean balance summary card on the Requester dashboard (`Allowance`, `Approved`, `Pending`, `Remaining`).
+
+3. **Team Overlap / Coverage Warning for Validators**:
+   - On `GET /api/vacations` (for `PENDING` items) and `GET /api/vacations/calendar`, compute `overlappingApprovedCount` and `overlappingEmployeeNames` (how many teammates already have `APPROVED` leave overlapping those dates).
+   - Show a warning badge in the Validator table and inside the Calendar detail modal when >= 1 teammate is already off on overlapping dates (e.g., `"Coverage alert: 2 teammates already approved on these dates"`).
+
+4. **Audit Trail / Request Activity Timeline**:
+   - Add a `VacationAuditLog` TypeORM entity (`id`, `vacationRequestId`, `actorId`, `action: 'CREATED' | 'UPDATED' | 'APPROVED' | 'REJECTED'`, `note`, `createdAt`).
+   - Record an entry on every create, edit, approve, and reject action, and display the chronological activity timeline inside the request/calendar detail modal.
+
+5. **CSV Report & iCal (`.ics`) Calendar Export**:
+   - Add a `Export CSV` button on the Validator page (exports currently filtered requests with employee, dates, working days, status, and comment).
+   - Add a `Download .ics` button on the Team Calendar page (and inside approved vacation modals) generating a standard RFC 5545 `.ics` file so users can import approved vacations into Google/Outlook/Apple Calendar.

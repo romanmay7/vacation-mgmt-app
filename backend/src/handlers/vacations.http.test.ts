@@ -140,5 +140,44 @@ describe("Vacation HTTP endpoints", () => {
       status: "PENDING",
       user: { id: requester.id, name: requester.name },
     });
+    expect(created.body.workingDays).toEqual(expect.any(Number));
+    expect(created.body.calendarDays).toEqual(expect.any(Number));
+  });
+
+  it("returns leave balance and exports CSV for validators", async () => {
+    const requester = await createTestUser("REQUESTER", "Export User", 20);
+    const validator = await createTestUser("VALIDATOR");
+    const startDate = addDaysYmd(getTodayYmd(), 10);
+    const endDate = addDaysYmd(getTodayYmd(), 12);
+    await insertRequest(requester, { startDate, endDate, status: "PENDING", reason: "Trip" });
+    const requesterToken = signAuthToken(requester.id, requester.role);
+    const validatorToken = signAuthToken(validator.id, validator.role);
+
+    const balance = await invoke(
+      makeEvent({
+        method: "GET",
+        path: "/api/vacations/balance",
+        headers: { authorization: `Bearer ${requesterToken}` },
+      }),
+    );
+    expect(balance.statusCode).toBe(200);
+    expect(balance.body).toMatchObject({
+      annualAllowanceDays: 20,
+      pendingDays: expect.any(Number),
+      usedDays: 0,
+    });
+
+    const csv = await invoke(
+      makeEvent({
+        method: "GET",
+        path: "/api/vacations/export",
+        queryStringParameters: { userId: requester.id },
+        headers: { authorization: `Bearer ${validatorToken}` },
+      }),
+    );
+    expect(csv.statusCode).toBe(200);
+    expect(csv.body.filename).toMatch(/\.csv$/);
+    expect(csv.body.content).toContain("Export User");
+    expect(csv.body.content).toContain("Working days");
   });
 });

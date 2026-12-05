@@ -107,6 +107,14 @@ export const parseCalendarQuery: InputParserFn = (event) => {
   return { from, to };
 };
 
+export const parseExportQuery: InputParserFn = (event) => {
+  const status = getQueryParam(event, "status") as VacationStatus | undefined;
+  return {
+    status,
+    userId: getQueryParam(event, "userId"),
+  };
+};
+
 export const createVacationHandler: HandlerFn = async (input, event) => {
   const user = await requireAuth(event);
   const created = await vacationService.createRequest(user, input as CreateVacationInput);
@@ -151,4 +159,30 @@ export const listCalendarHandler: HandlerFn = async (input, event) => {
   await requireAuth(event);
   const { from, to } = input as { from: string; to: string };
   return vacationService.listCalendar(from, to);
+};
+
+export const getBalanceHandler: HandlerFn = async (_input, event) => {
+  const user = await requireAuth(event);
+  return vacationService.getBalance(user);
+};
+
+export const getActivityHandler: HandlerFn = async (input, event) => {
+  await requireAuth(event);
+  return vacationService.getActivity((input as IdInput).id);
+};
+
+export const exportCsvHandler: HandlerFn = async (input, event) => {
+  const user = requireRole(await requireAuth(event), "VALIDATOR");
+  return vacationService.exportCsv(user, input as { status?: VacationStatus; userId?: string });
+};
+
+export const exportCalendarIcsHandler: HandlerFn = async (input, event) => {
+  await requireAuth(event);
+  const { from, to } = input as { from: string; to: string };
+  return vacationService.exportCalendarIcs(from, to);
+};
+
+export const exportRequestIcsHandler: HandlerFn = async (input, event) => {
+  await requireAuth(event);
+  return vacationService.exportRequestIcs((input as IdInput).id);
 };

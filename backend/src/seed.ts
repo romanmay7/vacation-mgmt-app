@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { In } from "typeorm";
 import { getDataSource } from "./config/dataSource";
 import { User, UserRole } from "./entities/User";
+import { VacationAuditLog } from "./entities/VacationAuditLog";
 import { VacationRequest, VacationStatus } from "./entities/VacationRequest";
 
 config();
@@ -106,8 +107,8 @@ function buildSeedRequests(now: Date): SeedRequest[] {
     },
     {
       email: "bob@company.com",
-      startDate: clampDay(current.year, current.month, 15),
-      endDate: clampDay(current.year, current.month, 16),
+      startDate: clampDay(current.year, current.month, 10),
+      endDate: clampDay(current.year, current.month, 12),
       reason: "Medical appointment",
       status: "PENDING",
       validatorComment: null,
@@ -182,12 +183,21 @@ async function upsertUsers(passwordHash: string): Promise<Map<string, User>> {
 async function seedVacationRequests(usersByEmail: Map<string, User>): Promise<void> {
   const dataSource = await getDataSource();
   const requestRepo = dataSource.getRepository(VacationRequest);
+  const auditRepo = dataSource.getRepository(VacationAuditLog);
   const requesterEmails = SEED_USERS.filter((user) => user.role === "REQUESTER").map((user) => user.email);
   const requesterIds = requesterEmails
     .map((email) => usersByEmail.get(email)?.id)
     .filter((id): id is string => Boolean(id));
 
   if (requesterIds.length > 0) {
+    const existing = await requestRepo.find({
+      where: { userId: In(requesterIds) },
+      select: ["id"],
+    });
+    const existingIds = existing.map((request) => request.id);
+    if (existingIds.length > 0) {
+      await auditRepo.delete({ vacationRequestId: In(existingIds) });
+    }
     await requestRepo.delete({ userId: In(requesterIds) });
   }
 
@@ -214,7 +224,29 @@ async function seedVacationRequests(usersByEmail: Map<string, User>): Promise<vo
     });
   });
 
-  await requestRepo.save(requests);
+  const saved = await requestRepo.save(requests);
+  const audits = saved.flatMap((request) => {
+    const owner = request.userId;
+    const created = auditRepo.create({
+      vacationRequestId: request.id,
+      actorId: owner,
+      action: "CREATED" as const,
+      note: request.reason,
+    });
+    if (request.status === "PENDING") {
+      return [created];
+    }
+    return [
+      created,
+      auditRepo.create({
+        vacationRequestId: request.id,
+        actorId: validator.id,
+        action: request.status === "APPROVED" ? "APPROVED" : "REJECTED",
+        note: request.validatorComment,
+      }),
+    ];
+  });
+  await auditRepo.save(audits);
 }
 
 async function seed(): Promise<void> {

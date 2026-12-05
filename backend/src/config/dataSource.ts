@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { types } from "pg";
 import { DataSource } from "typeorm";
 import { User } from "../entities/User";
+import { VacationAuditLog } from "../entities/VacationAuditLog";
 import { VacationRequest } from "../entities/VacationRequest";
 import { getEnv } from "./env";
 
@@ -20,7 +21,7 @@ export function createDataSource(): DataSource {
     username: env.dbUser,
     password: env.dbPass,
     database: env.dbName,
-    entities: [User, VacationRequest],
+    entities: [User, VacationRequest, VacationAuditLog],
     synchronize: true,
     logging: false,
   });

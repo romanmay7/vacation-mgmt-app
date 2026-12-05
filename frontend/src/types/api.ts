@@ -32,6 +32,35 @@ export type Vacation = {
   createdAt: string;
   updatedAt: string;
   user: VacationUserSummary;
+  calendarDays: number;
+  workingDays: number;
+  overlappingApprovedCount: number;
+  overlappingEmployeeNames: string[];
+};
+
+export type LeaveBalance = {
+  annualAllowanceDays: number;
+  usedDays: number;
+  pendingDays: number;
+  remainingDays: number;
+};
+
+export type VacationAuditAction = "CREATED" | "UPDATED" | "APPROVED" | "REJECTED";
+
+export type VacationActivity = {
+  id: string;
+  vacationRequestId: string;
+  actorId: string;
+  action: VacationAuditAction;
+  note: string | null;
+  createdAt: string;
+  actor: VacationUserSummary;
+};
+
+export type FileExport = {
+  filename: string;
+  content: string;
+  mimeType: string;
 };
 
 export type PaginatedVacations = {

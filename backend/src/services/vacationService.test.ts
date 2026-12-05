@@ -1,8 +1,26 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AppError } from "../http/errors";
 import { addDaysYmd, getTodayYmd } from "../utils/dates";
+import { isWeekend } from "../utils/workingDays";
 import { cleanupTestUsers, createTestUser, insertRequest } from "../test/fixtures";
 import { vacationService } from "./vacationService";
+
+function weekdayRange(workingDays: number, startOffset: number): { start: string; end: string } {
+  let start = addDaysYmd(today, startOffset);
+  while (isWeekend(start)) {
+    start = addDaysYmd(start, 1);
+  }
+
+  let end = start;
+  let counted = 1;
+  while (counted < workingDays) {
+    end = addDaysYmd(end, 1);
+    if (!isWeekend(end)) {
+      counted += 1;
+    }
+  }
+  return { start, end };
+}
 
 const today = getTodayYmd();
 const yesterday = addDaysYmd(today, -1);
@@ -447,6 +465,135 @@ describe("VacationService business rules", () => {
         ]),
       );
       expect(entries.some((item) => item.startDate === day30)).toBe(false);
+    });
+  });
+
+  describe("annual leave allowance", () => {
+    it("rejects a new request that exceeds remaining working days", async () => {
+      const requester = await createTestUser("REQUESTER", "Low Balance", 2);
+      const range = weekdayRange(3, 10);
+
+      await expectAppError(
+        () =>
+          vacationService.createRequest(requester, {
+            startDate: range.start,
+            endDate: range.end,
+          }),
+        400,
+        /remaining leave balance/,
+      );
+    });
+
+    it("rejects an edit that would exceed remaining working days", async () => {
+      const requester = await createTestUser("REQUESTER", "Tight Balance", 3);
+      const original = weekdayRange(2, 10);
+      const created = await vacationService.createRequest(requester, {
+        startDate: original.start,
+        endDate: original.end,
+      });
+
+      const expanded = weekdayRange(5, 10);
+      await expectAppError(
+        () =>
+          vacationService.updateRequest(requester, created.id, {
+            startDate: expanded.start,
+            endDate: expanded.end,
+          }),
+        400,
+        /remaining leave balance/,
+      );
+    });
+
+    it("lets an edit keep the current pending days when reallocating the same balance", async () => {
+      const requester = await createTestUser("REQUESTER", "Reallocate", 3);
+      const original = weekdayRange(3, 10);
+      const created = await vacationService.createRequest(requester, {
+        startDate: original.start,
+        endDate: original.end,
+      });
+
+      const moved = weekdayRange(3, 24);
+      const updated = await vacationService.updateRequest(requester, created.id, {
+        startDate: moved.start,
+        endDate: moved.end,
+      });
+      expect(updated.workingDays).toBe(3);
+      expect(updated.startDate).toBe(moved.start);
+    });
+
+    it("tracks used, pending, and remaining working days", async () => {
+      const requester = await createTestUser("REQUESTER", "Balance User", 10);
+      const validator = await createTestUser("VALIDATOR");
+      const approvedRange = weekdayRange(2, 8);
+      const pendingRange = weekdayRange(3, 22);
+
+      const created = await vacationService.createRequest(requester, {
+        startDate: approvedRange.start,
+        endDate: approvedRange.end,
+      });
+      await vacationService.approveRequest(validator, created.id);
+      await vacationService.createRequest(requester, {
+        startDate: pendingRange.start,
+        endDate: pendingRange.end,
+      });
+
+      const balance = await vacationService.getBalance(requester);
+      expect(balance).toEqual({
+        annualAllowanceDays: 10,
+        usedDays: 2,
+        pendingDays: 3,
+        remainingDays: 5,
+      });
+    });
+  });
+
+  describe("coverage warnings and audit trail", () => {
+    it("counts overlapping approved teammates on pending list and calendar items", async () => {
+      const alice = await createTestUser("REQUESTER", "Alice Coverage");
+      const bob = await createTestUser("REQUESTER", "Bob Coverage");
+      const validator = await createTestUser("VALIDATOR");
+
+      await insertRequest(alice, { startDate: day10, endDate: day15, status: "APPROVED" });
+      const bobPending = await vacationService.createRequest(bob, {
+        startDate: day12,
+        endDate: day14,
+      });
+
+      const listed = await vacationService.listAll(validator, { status: "PENDING", userId: bob.id });
+      const pendingItem = listed.items.find((item) => item.id === bobPending.id);
+      expect(pendingItem?.overlappingApprovedCount).toBe(1);
+      expect(pendingItem?.overlappingEmployeeNames).toEqual(["Alice Coverage"]);
+
+      const calendar = await vacationService.listCalendar(day10, day15);
+      const bobEntry = calendar.find((item) => item.id === bobPending.id);
+      expect(bobEntry?.overlappingApprovedCount).toBe(1);
+      expect(bobEntry?.overlappingEmployeeNames).toContain("Alice Coverage");
+    });
+
+    it("records create, update, approve, and reject activity", async () => {
+      const requester = await createTestUser("REQUESTER", "Audit Requester");
+      const validator = await createTestUser("VALIDATOR", "Audit Validator");
+      const created = await vacationService.createRequest(requester, {
+        startDate: day10,
+        endDate: day12,
+        reason: "Kickoff",
+      });
+      await vacationService.updateRequest(requester, created.id, { endDate: day11 });
+      await vacationService.approveRequest(validator, created.id, "Looks good");
+
+      const approvedActivity = await vacationService.getActivity(created.id);
+      expect(approvedActivity.map((item) => item.action)).toEqual(["CREATED", "UPDATED", "APPROVED"]);
+      expect(approvedActivity[0]?.actor.name).toBe(requester.name);
+      expect(approvedActivity[2]?.note).toBe("Looks good");
+
+      const other = await vacationService.createRequest(requester, {
+        startDate: day20,
+        endDate: day21,
+      });
+      await vacationService.rejectRequest(validator, other.id, "Coverage gap");
+      const rejectedActivity = await vacationService.getActivity(other.id);
+      expect(rejectedActivity.map((item) => item.action)).toEqual(["CREATED", "REJECTED"]);
+      expect(rejectedActivity[1]?.note).toBe("Coverage gap");
     });
   });
 });

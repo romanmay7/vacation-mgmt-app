@@ -52,6 +52,72 @@ paths:
         '401':
           description: Missing or invalid token
 
+  /api/vacations/balance:
+    get:
+      x-handler: handlers/vacations#getBalanceHandler
+      summary: Annual leave allowance and remaining working-day balance
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Leave balance
+        '401':
+          description: Missing or invalid token
+
+  /api/vacations/export:
+    get:
+      x-handler: handlers/vacations#exportCsvHandler
+      x-inputParser: handlers/vacations#parseExportQuery
+      summary: Export currently filtered vacation requests as CSV
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+        - in: query
+          name: userId
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: CSV file payload
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Validator role required
+
+  /api/vacations/calendar.ics:
+    get:
+      x-handler: handlers/vacations#exportCalendarIcsHandler
+      x-inputParser: handlers/vacations#parseCalendarQuery
+      summary: Download approved team vacations as an iCalendar file
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: iCalendar payload
+        '400':
+          description: Invalid date range
+        '401':
+          description: Missing or invalid token
+
   /api/vacations/calendar:
     get:
       x-handler: handlers/vacations#listCalendarHandler
@@ -145,6 +211,52 @@ paths:
           description: Missing or invalid token
         '409':
           description: Overlapping request
+
+  /api/vacations/:id/activity:
+    get:
+      x-handler: handlers/vacations#getActivityHandler
+      x-inputParser: handlers/vacations#parseIdInput
+      summary: Chronological audit trail for a vacation request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Activity timeline
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Request not found
+
+  /api/vacations/:id/ics:
+    get:
+      x-handler: handlers/vacations#exportRequestIcsHandler
+      x-inputParser: handlers/vacations#parseIdInput
+      summary: Download a single approved vacation as an iCalendar file
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: iCalendar payload
+        '400':
+          description: Request is not approved
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: Request not found
 
   /api/vacations/:id/approve:
     patch:
