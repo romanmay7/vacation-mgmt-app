@@ -11,6 +11,8 @@ export class HandlerRegistry {
 			"handlers/auth#loginHandler": __cef_handlers_auth.loginHandler,
 			"handlers/auth#meHandler": __cef_handlers_auth.meHandler,
 			"handlers/auth#parseLoginInput": __cef_handlers_auth.parseLoginInput,
+			"handlers/auth#parseRegisterInput": __cef_handlers_auth.parseRegisterInput,
+			"handlers/auth#registerHandler": __cef_handlers_auth.registerHandler,
 			"handlers/vacations#approveVacationHandler": __cef_handlers_vacations.approveVacationHandler,
 			"handlers/vacations#createVacationHandler": __cef_handlers_vacations.createVacationHandler,
 			"handlers/vacations#deleteVacationHandler": __cef_handlers_vacations.deleteVacationHandler,

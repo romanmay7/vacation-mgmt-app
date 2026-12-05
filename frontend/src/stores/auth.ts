@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
-import { loginRequest } from "@/api/auth";
+import { loginRequest, registerRequest } from "@/api/auth";
 import { TOKEN_KEY, USER_KEY } from "@/api/client";
 import type { PublicUser } from "@/types/api";
 
@@ -39,11 +39,18 @@ export const useAuthStore = defineStore("auth", () => {
     }
   }
 
-  async function login(email: string, password: string): Promise<void> {
-    const result = await loginRequest(email, password);
+  function applySession(result: { token: string; user: PublicUser }): void {
     token.value = result.token;
     user.value = result.user;
     persist();
+  }
+
+  async function login(email: string, password: string): Promise<void> {
+    applySession(await loginRequest(email, password));
+  }
+
+  async function register(name: string, email: string, password: string): Promise<void> {
+    applySession(await registerRequest(name, email, password));
   }
 
   function logout(): void {
@@ -61,6 +68,7 @@ export const useAuthStore = defineStore("auth", () => {
     homePath,
     hydrate,
     login,
+    register,
     logout,
   };
 });

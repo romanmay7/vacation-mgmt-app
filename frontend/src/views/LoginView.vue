@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import { CalendarDays } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,6 +97,13 @@ async function loginAs(user: (typeof DEMO_USERS)[number]): Promise<void> {
             {{ submitting ? "Signing in..." : "Sign in" }}
           </Button>
         </form>
+
+        <p class="text-center text-sm text-muted-foreground">
+          Don't have an account?
+          <RouterLink to="/signup" class="font-medium text-foreground underline-offset-4 hover:underline">
+            Sign up
+          </RouterLink>
+        </p>
       </CardContent>
     </Card>
   </div>

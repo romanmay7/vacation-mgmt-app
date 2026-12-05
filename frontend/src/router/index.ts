@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import AppShell from "@/components/AppShell.vue";
 import LoginView from "@/views/LoginView.vue";
+import SignupView from "@/views/SignupView.vue";
 import MyVacationsView from "@/views/MyVacationsView.vue";
 import ValidatorView from "@/views/ValidatorView.vue";
 import CalendarView from "@/views/CalendarView.vue";
@@ -13,6 +14,12 @@ export const router = createRouter({
       path: "/login",
       name: "login",
       component: LoginView,
+      meta: { public: true },
+    },
+    {
+      path: "/signup",
+      name: "signup",
+      component: SignupView,
       meta: { public: true },
     },
     {
@@ -57,7 +64,7 @@ router.beforeEach((to) => {
     return to.meta.public ? true : { path: "/login", query: { redirect: to.fullPath } };
   }
 
-  if (to.path === "/login") {
+  if (to.path === "/login" || to.path === "/signup") {
     return auth.homePath;
   }
 

@@ -1,0 +1,24 @@
+ implement self-service user registration (sign-up) for regular Requesters across `/backend` and `/frontend`, following `.cursor/rules/project-standards.mdc` (Common Event Framework only, NO Express.js, NO Docker, NO Command pattern):
+
+1. **Backend Registration & Validation (`/backend`)**:
+   - Add `POST /api/auth/register` (or `POST /api/auth/signup`) on the Common Event Framework server.
+   - Validate inputs on the backend:
+     - `name`: required, non-empty string, reasonable length (e.g., 2–100 chars after trim).
+     - `email`: required, valid email format, normalized lowercase/trimmed.
+     - `password`: required, minimum length (e.g., at least 8 characters, plus letter and number/complexity check—return clear 400 error messages on failure).
+   - Force role to `'REQUESTER'` server-side—ignore or reject any attempt to self-register as `'VALIDATOR'` or supply an elevated role.
+   - Check for duplicate `email` (case-insensitive) and return a clean `409` (Conflict) error if already registered.
+   - Hash the password with `bcryptjs`, initialize default `annualAllowanceDays` (e.g., 20), create the `User`, and return `{ token, user }` (without `passwordHash`) so the new user is logged in immediately.
+
+2. **Backend Automated Tests**:
+   - Add tests covering `POST /api/auth/register`:
+     - Successful registration creates a `'REQUESTER'` user, hashes the password, returns a valid JWT/user, and allows subsequent authenticated requests.
+     - Rejects duplicate emails (`409`).
+     - Rejects invalid/missing `name`, invalid/missing `email`, or weak/missing `password` (`400`).
+     - Never grants `'VALIDATOR'` role even if `role: 'VALIDATOR'` is sent in the request payload.
+
+3. **Frontend Sign-Up Screen & Login Navigation (`/frontend`)**:
+   - Add a `/signup` route (accessible when unauthenticated via Vue Router guards) and a dedicated Sign-Up view/component using `shadcn-vue` (`Card`, `Input`, `Label`, `Button`, `Alert`).
+   - On the existing `/login` screen, add a clear, easy-to-find link/button to navigate to `/signup` (e.g., *"Don't have an account? Sign up"*), and on `/signup`, add a link back to `/login` (*"Already have an account? Sign in"*).
+   - Implement client-side form validation with clear inline/field error messages for `name`, `email`, `password`, and `confirmPassword` (matching length/format rules, plus displaying backend validation/conflict errors cleanly).
+   - On successful sign-up, store the token/user in Pinia `useAuthStore` and redirect to `/my-vacations`.

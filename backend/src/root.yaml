@@ -28,6 +28,33 @@ paths:
         '401':
           description: Invalid credentials
 
+  /api/auth/register:
+    post:
+      x-handler: handlers/auth#registerHandler
+      x-inputParser: handlers/auth#parseRegisterInput
+      summary: Self-register a requester account and return a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '201':
+          description: Registered and authenticated
+        '400':
+          description: Invalid registration fields
+        '409':
+          description: Email already registered
+
   /api/auth/me:
     get:
       x-handler: handlers/auth#meHandler

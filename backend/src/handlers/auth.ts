@@ -1,8 +1,8 @@
 import { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import { requireAuth } from "../auth/guards";
-import { getCurrentUser, login, LoginInput } from "../services/authService";
+import { getCurrentUser, login, LoginInput, register, RegisterInput } from "../services/authService";
 import { AppError } from "../http/errors";
-import { parseJsonBody } from "../http/json";
+import { jsonResponse, parseJsonBody } from "../http/json";
 import { HandlerFn, InputParserFn } from "./types";
 
 export const parseLoginInput: InputParserFn = (event: CommonEvent) => {
@@ -17,8 +17,22 @@ export const parseLoginInput: InputParserFn = (event: CommonEvent) => {
   return { email, password } satisfies LoginInput;
 };
 
+export const parseRegisterInput: InputParserFn = (event: CommonEvent) => {
+  const body = parseJsonBody<Partial<RegisterInput>>(event);
+  return {
+    name: typeof body.name === "string" ? body.name : "",
+    email: typeof body.email === "string" ? body.email : "",
+    password: typeof body.password === "string" ? body.password : "",
+  } satisfies RegisterInput;
+};
+
 export const loginHandler: HandlerFn = async (input) => {
   return login(input as LoginInput);
+};
+
+export const registerHandler: HandlerFn = async (input) => {
+  const created = await register(input as RegisterInput);
+  return jsonResponse(201, created);
 };
 
 export const meHandler: HandlerFn = async (_input, event) => {

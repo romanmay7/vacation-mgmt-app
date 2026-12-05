@@ -28,8 +28,8 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const url = String(error.config?.url ?? "");
-    const isLoginRequest = url.includes("/auth/login");
-    if (status === 401 && !isLoginRequest) {
+    const isAuthFormRequest = url.includes("/auth/login") || url.includes("/auth/register");
+    if (status === 401 && !isAuthFormRequest) {
       onUnauthorized?.();
     }
     return Promise.reject(error);

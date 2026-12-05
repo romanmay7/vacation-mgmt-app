@@ -26,6 +26,10 @@ export async function createTestUser(
   return user;
 }
 
+export function trackTestUser(id: string): void {
+  trackedUserIds.push(id);
+}
+
 export async function insertRequest(
   user: User,
   fields: {
