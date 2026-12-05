@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts --local",
+    "codegen": "cef-gen-handlers",
+    "build": "cef-gen-handlers && tsc && cp src/root.yaml dist/root.yaml",
+    "start": "node dist/index.js --local",
     "seed": "tsx src/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest"

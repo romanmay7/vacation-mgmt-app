@@ -1,0 +1,18 @@
+Read `.cursor/rules/` and inspect the installed `common-event-framework` package exports/types in `/backend/node_modules` first.
+
+Implement Phase 1 in `/backend`:
+1. Configure TypeORM for local PostgreSQL (using `.env` with `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `JWT_SECRET`, `PORT`) without Docker.
+2. Create TypeORM entities:
+   - `User`: `id` (UUID), `name`, `email` (unique), `passwordHash`, `role` (`'REQUESTER' | 'VALIDATOR'`), `annualAllowanceDays` (default 20), `createdAt`.
+   - `VacationRequest`: `id` (UUID), `userId` (FK to `User`), `startDate` (`date` as `YYYY-MM-DD`), `endDate` (`date` as `YYYY-MM-DD`), `reason` (nullable text), `status` (`'PENDING' | 'APPROVED' | 'REJECTED'`, default `'PENDING'`), `validatorComment` (nullable text), `reviewedById` (nullable FK to `User`), `createdAt`, `updatedAt`.
+3. Create an idempotent seed script (`npm run seed`) that seeds:
+   - 1 Validator (`validator@company.com` / `Password123!`)
+   - 3 Requesters (`alice@company.com`, `bob@company.com`, `charlie@company.com` / `Password123!`)
+   - Realistic sample vacation requests across `APPROVED`, `PENDING`, and `REJECTED` states (including current/upcoming month entries for calendar testing).
+4. Set up the Common Event Framework (CEF) server (NO Express.js, NO Command pattern) with:
+   - `POST /api/auth/login` returning `{ token, user }`
+   - `GET /api/auth/me` returning the authenticated user
+   - Auth middleware/helper validating Bearer JWT and attaching user context, plus a role guard helper.
+   - Clean JSON error formatting and CORS headers handled natively without Express.
+
+Keep services direct and modular. Do not build the vacation endpoints yeå

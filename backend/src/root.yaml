@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: Vacation Management API
+  version: 1.0.0
+paths:
+  /api/auth/login:
+    post:
+      x-handler: handlers/auth#loginHandler
+      x-inputParser: handlers/auth#parseLoginInput
+      summary: Authenticate a user and return a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Authenticated
+        '400':
+          description: Invalid request body
+        '401':
+          description: Invalid credentials
+
+  /api/auth/me:
+    get:
+      x-handler: handlers/auth#meHandler
+      summary: Return the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user
+        '401':
+          description: Missing or invalid token
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
