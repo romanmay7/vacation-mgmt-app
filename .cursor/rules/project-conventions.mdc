@@ -1,0 +1,39 @@
+---
+description: Vacation Management App architecture, strict constraints, and coding conventions
+globs: ["**/*"]
+alwaysApply: true
+---
+
+# Project Overview & Structure
+- Monorepo with two completely independent folders: `/backend` and `/frontend`.
+- Each folder has its own `package.json`, `tsconfig.json`, `.env.example`, and starts independently.
+- Never share runtime source files across `/backend` and `/frontend` in ways that break standalone startup.
+
+# Hard Prohibitions (NEVER VIOLATE)
+1. **NO Express.js**: Do NOT install or import `express`, `cors`, `helmet`, or Express middleware/types anywhere. Use Node.js with the **Common Event Framework** (`common-event-framework` / CEF) for HTTP/event handling.
+2. **NO Docker**: Do NOT create `Dockerfile`, `docker-compose.yml`, or `.dockerignore`. Assume local PostgreSQL is running natively on `localhost:5432`.
+3. **NO Command Pattern**: Do NOT create `Command`, `CommandBus`, `CommandHandler`, or `ICommand` abstractions. Keep controllers/event handlers calling clean, direct service methods (`vacationService.createRequest(...)`, `vacationService.approveRequest(...)`).
+
+# Backend Conventions (`/backend`)
+- Runtime: Node.js + TypeScript.
+- Web/Event layer: Common Event Framework (CEF) only. Inspect `node_modules/common-event-framework` types/exports before writing handlers so imports and signatures match the installed version accurately.
+- Database: PostgreSQL + TypeORM (`User`, `VacationRequest`, and `VacationAuditLog` entities).
+- Auth: Stateless JWT (`Authorization: Bearer <token>`) with role enforcement (`REQUESTER` | `VALIDATOR`).
+- Dates: Store vacation dates as `DATE` (`YYYY-MM-DD` strings in TypeORM `date` columns) to prevent UTC timezone off-by-one shifts.
+- Business Rules (strictly enforced in service layer with clear HTTP 400/403/409 errors):
+  1. `endDate >= startDate` (same-day vacation allowed).
+  2. No overlapping `PENDING` or `APPROVED` requests for the same user (`existing.startDate <= newEndDate AND existing.endDate >= newStartDate`). Rejected requests do NOT block re-submission.
+  3. No requests in the past (`startDate >= today` in local/server date).
+  4. Only `PENDING` requests can be edited or cancelled/deleted, and only by their owner.
+  5. Rejecting a request requires a non-empty `comment`.
+  6. Only users with role `VALIDATOR` can approve or reject requests.
+
+# Frontend Conventions (`/frontend`)
+- Framework: Vue 3 (`<script setup lang="ts">`) + TypeScript + Vite.
+- Routing & State: `vue-router` (with global auth/role navigation guards) + `pinia` + `axios` (centralized API client with JWT interceptor and 401 redirect).
+- UI: `shadcn-vue` components + Tailwind CSS.
+- UX & Roles:
+  - Unauthenticated users can ONLY reach `/login`.
+  - Requesters can submit/edit/cancel their own requests and view the Team Calendar (read-only).
+  - Validators can filter/paginate all requests, approve/reject with required rejection comment, and approve/reject pending requests directly from the Team Calendar modal.
+  - Calendar hides `REJECTED` requests, highlights Today, supports Month & Week views, and color-codes `APPROVED` vs `PENDING`.
