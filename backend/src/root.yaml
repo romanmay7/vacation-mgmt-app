@@ -40,6 +40,220 @@ paths:
         '401':
           description: Missing or invalid token
 
+  /api/vacations/mine:
+    get:
+      x-handler: handlers/vacations#listMineHandler
+      summary: List the current user's vacation requests
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user's requests ordered by startDate DESC
+        '401':
+          description: Missing or invalid token
+
+  /api/vacations/calendar:
+    get:
+      x-handler: handlers/vacations#listCalendarHandler
+      x-inputParser: handlers/vacations#parseCalendarQuery
+      summary: Team calendar of overlapping PENDING and APPROVED requests
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: to
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Calendar entries
+        '400':
+          description: Invalid date range
+        '401':
+          description: Missing or invalid token
+
+  /api/vacations:
+    get:
+      x-handler: handlers/vacations#listAllHandler
+      x-inputParser: handlers/vacations#parseListQuery
+      summary: List all vacation requests (validators)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [PENDING, APPROVED, REJECTED]
+        - in: query
+          name: userId
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: page
+          schema:
+            type: integer
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated requests
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Validator role required
+    post:
+      x-handler: handlers/vacations#createVacationHandler
+      x-inputParser: handlers/vacations#parseCreateInput
+      summary: Create a vacation request
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [startDate, endDate]
+              properties:
+                startDate:
+                  type: string
+                  format: date
+                endDate:
+                  type: string
+                  format: date
+                reason:
+                  type: string
+                  nullable: true
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Invalid dates
+        '401':
+          description: Missing or invalid token
+        '409':
+          description: Overlapping request
+
+  /api/vacations/:id/approve:
+    patch:
+      x-handler: handlers/vacations#approveVacationHandler
+      x-inputParser: handlers/vacations#parseApproveInput
+      summary: Approve a pending vacation request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Approved
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Validator role required
+        '409':
+          description: Request is not pending
+
+  /api/vacations/:id/reject:
+    patch:
+      x-handler: handlers/vacations#rejectVacationHandler
+      x-inputParser: handlers/vacations#parseRejectInput
+      summary: Reject a pending vacation request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [comment]
+              properties:
+                comment:
+                  type: string
+      responses:
+        '200':
+          description: Rejected
+        '400':
+          description: Comment required
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Validator role required
+        '409':
+          description: Request is not pending
+
+  /api/vacations/:id:
+    patch:
+      x-handler: handlers/vacations#updateVacationHandler
+      x-inputParser: handlers/vacations#parseUpdateInput
+      summary: Edit a pending vacation request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Updated
+        '400':
+          description: Invalid dates
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not the owner
+        '409':
+          description: Not pending or overlapping
+    delete:
+      x-handler: handlers/vacations#deleteVacationHandler
+      x-inputParser: handlers/vacations#parseIdInput
+      summary: Cancel a pending vacation request
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          description: Missing or invalid token
+        '403':
+          description: Not the owner
+        '409':
+          description: Not pending
+
 components:
   securitySchemes:
     bearerAuth:

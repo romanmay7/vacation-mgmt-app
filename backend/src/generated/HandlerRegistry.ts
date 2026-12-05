@@ -3,6 +3,7 @@
 import { registerHandlerRefs } from "commoneventframework";
 
 import * as __cef_handlers_auth from "../handlers/auth";
+import * as __cef_handlers_vacations from "../handlers/vacations";
 
 export class HandlerRegistry {
 	static register(): void {
@@ -10,6 +11,21 @@ export class HandlerRegistry {
 			"handlers/auth#loginHandler": __cef_handlers_auth.loginHandler,
 			"handlers/auth#meHandler": __cef_handlers_auth.meHandler,
 			"handlers/auth#parseLoginInput": __cef_handlers_auth.parseLoginInput,
+			"handlers/vacations#approveVacationHandler": __cef_handlers_vacations.approveVacationHandler,
+			"handlers/vacations#createVacationHandler": __cef_handlers_vacations.createVacationHandler,
+			"handlers/vacations#deleteVacationHandler": __cef_handlers_vacations.deleteVacationHandler,
+			"handlers/vacations#listAllHandler": __cef_handlers_vacations.listAllHandler,
+			"handlers/vacations#listCalendarHandler": __cef_handlers_vacations.listCalendarHandler,
+			"handlers/vacations#listMineHandler": __cef_handlers_vacations.listMineHandler,
+			"handlers/vacations#parseApproveInput": __cef_handlers_vacations.parseApproveInput,
+			"handlers/vacations#parseCalendarQuery": __cef_handlers_vacations.parseCalendarQuery,
+			"handlers/vacations#parseCreateInput": __cef_handlers_vacations.parseCreateInput,
+			"handlers/vacations#parseIdInput": __cef_handlers_vacations.parseIdInput,
+			"handlers/vacations#parseListQuery": __cef_handlers_vacations.parseListQuery,
+			"handlers/vacations#parseRejectInput": __cef_handlers_vacations.parseRejectInput,
+			"handlers/vacations#parseUpdateInput": __cef_handlers_vacations.parseUpdateInput,
+			"handlers/vacations#rejectVacationHandler": __cef_handlers_vacations.rejectVacationHandler,
+			"handlers/vacations#updateVacationHandler": __cef_handlers_vacations.updateVacationHandler,
 		});
 	}
 }

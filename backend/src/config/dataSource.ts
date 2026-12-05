@@ -29,7 +29,11 @@ export function createDataSource(): DataSource {
 export function getDataSource(): Promise<DataSource> {
   if (!initPromise) {
     dataSource = createDataSource();
-    initPromise = dataSource.initialize();
+    initPromise = dataSource.initialize().catch((error) => {
+      dataSource = null;
+      initPromise = null;
+      throw error;
+    });
   }
   return initPromise;
 }
@@ -39,4 +43,12 @@ export function getInitializedDataSource(): DataSource {
     throw new Error("Database is not initialized");
   }
   return dataSource;
+}
+
+export async function closeDataSource(): Promise<void> {
+  if (dataSource?.isInitialized) {
+    await dataSource.destroy();
+  }
+  dataSource = null;
+  initPromise = null;
 }

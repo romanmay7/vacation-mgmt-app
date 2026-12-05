@@ -1,0 +1,24 @@
+Implement Phase 2 in `/backend` following `.cursor/rules` (strictly Common Event Framework, NO Express, NO Command pattern):
+
+1. Build `VacationService` with direct methods enforcing all 6 mandatory business rules:
+   - Rule 1: `endDate >= startDate` (same-day allowed).
+   - Rule 2: No overlapping `PENDING` or `APPROVED` requests for the same user (`existing.startDate <= endDate AND existing.endDate >= startDate`, excluding the current request ID on edits). `REJECTED` requests do not block.
+   - Rule 3: No requests in the past (`startDate >= today` in `YYYY-MM-DD`).
+   - Rule 4: Only `PENDING` requests can be updated or deleted/cancelled, and only by their owner (`userId`).
+   - Rule 5: Rejecting a request requires a non-empty `comment` (trimmed length > 0).
+   - Rule 6: Only users with role `VALIDATOR` can approve or reject requests.
+
+2. Wire CEF HTTP endpoints:
+   - Requester endpoints:
+     - `POST /api/vacations` (create request)
+     - `GET /api/vacations/mine` (list current user's requests ordered by `startDate DESC`)
+     - `PATCH /api/vacations/:id` (edit `startDate`, `endDate`, `reason` while `PENDING` & owner)
+     - `DELETE /api/vacations/:id` (cancel/delete while `PENDING` & owner)
+   - Validator endpoints:
+     - `GET /api/vacations` (all requests with query filters `status`, `userId`, and pagination `page`, `limit`, returning `{ items, total, page, totalPages }`)
+     - `PATCH /api/vacations/:id/approve` (optional comment)
+     - `PATCH /api/vacations/:id/reject` (required comment)
+   - Shared Team Calendar endpoint (accessible to both roles):
+     - `GET /api/vacations/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` returning all `APPROVED` and `PENDING` requests overlapping `[from, to]` with employee `id` and `name` (never return `REJECTED` requests).
+
+3. Configure Vitest (`npm test`) and write comprehensive automated tests covering all 6 business rules and boundary edge cases (same-day vacation, exact boundary overlap, past start date, editing/cancelling approved or someone else's request, rejecting without comment, requester attempting approval).
