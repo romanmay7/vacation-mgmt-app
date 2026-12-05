@@ -5,6 +5,7 @@ import { AppError } from "./errors";
 export function jsonResponse(statusCode: number, body: object) {
   return new Response(statusCode, body, {
     "Access-Control-Allow-Origin": process.env.FRONT_END_URL || "*",
+    "Access-Control-Allow-Methods": "OPTIONS,GET,POST,PUT,PATCH,DELETE",
   });
 }
 

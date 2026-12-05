@@ -1,0 +1,27 @@
+Implement Phase 3 in `/frontend` following `.cursor/rules`:
+- Stack: Vue 3 (`<script setup lang="ts">`), Vue Router, Pinia, Axios, Tailwind CSS, and `shadcn-vue` components (Button, Input, Label, Card, Badge, Dialog, Select, Table, Textarea, Alert/Toast).
+
+Build:
+1. **API & Auth Layer**:
+   - Axios instance configured with `VITE_API_URL` (default `http://localhost:3000/api`), attaching `Authorization: Bearer <token>`, and logging out on `401`.
+   - Pinia `useAuthStore` persisting token/user in `localStorage` and hydrating on app boot.
+   - Mandatory `/login` page with quick-fill demo user buttons (Alice, Bob, Charlie, Validator) for fast testing, plus standard email/password form.
+   - Vue Router navigation guards: block ALL routes unless authenticated; redirect `/` based on role (`/my-vacations` for Requester, `/validator` for Validator).
+
+2. **App Shell & Navigation**:
+   - Clean top navigation bar showing logged-in user name, role badge, navigation links (`My Vacations` for Requester, `Manage Requests` for Validator, `Team Calendar` for both), and Logout button.
+
+3. **Requester Page (`/my-vacations`)**:
+   - Create Vacation Request form: `startDate`, `endDate` (required), `reason` (optional), showing clear backend validation error alerts.
+   - "My Requests" list showing dates, total days, reason, status badge (`Pending`, `Approved`, `Rejected`), validator comment if present, and `Edit` (dialog) + `Cancel` buttons enabled ONLY for `PENDING` requests.
+
+4. **Validator Page (`/validator`)**:
+   - Filter bar: filter by `Status` (`All`, `PENDING`, `APPROVED`, `REJECTED`) and `Employee` dropdown, plus pagination controls (`Previous` / `Next`, page indicator).
+   - Requests table/cards with `Approve` button and `Reject` dialog requiring a non-empty rejection comment.
+
+5. **Dedicated Team Vacation Calendar Page (`/calendar` — accessible to both roles)**:
+   - Fetches data from `GET /api/vacations/calendar?from=...&to=...` for the visible range.
+   - Month view (required) AND Week view toggle (appreciated) with `Previous`, `Today`, and `Next` navigation buttons; highlight today's date clearly.
+   - Render each vacation bar/pill with the employee's name, clearly color-coded (`Approved` = emerald/green, `Pending` = amber/yellow; `Rejected` never displayed).
+   - Clicking any vacation opens a `shadcn-vue` Dialog showing employee name, start/end dates, day count, status badge, reason, and validator comment.
+   - If the logged-in user is a `VALIDATOR` and the clicked vacation is `PENDING`, show `Approve` and `Reject` (with required comment input) actions directly inside the modal and refresh the calendar immediately on update. Requesters see read-only details.

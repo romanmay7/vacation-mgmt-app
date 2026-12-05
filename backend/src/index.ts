@@ -17,6 +17,7 @@ import {
 import { CommonEvent, LambdaEvent } from "commoneventframework/dist/types/commonEvent";
 import { getDataSource } from "./config/dataSource";
 import { getEnv } from "./config/env";
+import { allowPatchCors } from "./http/cors";
 import { errorBody, errorStatus } from "./http/errors";
 import { jsonResponse } from "./http/json";
 import { HandlerFn, InputParserFn } from "./handlers/types";
@@ -83,6 +84,7 @@ if (process.argv.includes("--local")) {
     .then(() => getDataSource())
     .then(() => {
       applyLocalPortFromEnv();
+      allowPatchCors();
       startDevServer(handler);
     })
     .catch((err) => {
