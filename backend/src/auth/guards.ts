@@ -1,14 +1,14 @@
-import { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import { User, UserRole } from "../entities/User";
 import { getDataSource } from "../config/dataSource";
 import { AppError } from "../http/errors";
 import { getHeader } from "../http/json";
+import { AppRequest } from "../http/types";
 import { verifyAuthToken } from "./jwt";
 
-const usersByEvent = new WeakMap<CommonEvent, User>();
+const usersByRequest = new WeakMap<AppRequest, User>();
 
-function readBearerToken(event: CommonEvent): string {
-  const header = getHeader(event, "authorization");
+function readBearerToken(request: AppRequest): string {
+  const header = getHeader(request, "authorization");
   if (!header) {
     throw new AppError(401, "Missing Authorization header");
   }
@@ -21,13 +21,13 @@ function readBearerToken(event: CommonEvent): string {
   return token;
 }
 
-export async function requireAuth(event: CommonEvent): Promise<User> {
-  const cached = usersByEvent.get(event);
+export async function requireAuth(request: AppRequest): Promise<User> {
+  const cached = usersByRequest.get(request);
   if (cached) {
     return cached;
   }
 
-  const payload = verifyAuthToken(readBearerToken(event));
+  const payload = verifyAuthToken(readBearerToken(request));
   const dataSource = await getDataSource();
   const user = await dataSource.getRepository(User).findOne({ where: { id: payload.sub } });
 
@@ -35,12 +35,12 @@ export async function requireAuth(event: CommonEvent): Promise<User> {
     throw new AppError(401, "Invalid or expired token");
   }
 
-  usersByEvent.set(event, user);
+  usersByRequest.set(request, user);
   return user;
 }
 
-export function getAuthUser(event: CommonEvent): User | undefined {
-  return usersByEvent.get(event);
+export function getAuthUser(request: AppRequest): User | undefined {
+  return usersByRequest.get(request);
 }
 
 export function requireRole(user: User, ...roles: UserRole[]): User {
@@ -50,7 +50,7 @@ export function requireRole(user: User, ...roles: UserRole[]): User {
   return user;
 }
 
-export async function requireAuthRole(event: CommonEvent, ...roles: UserRole[]): Promise<User> {
-  const user = await requireAuth(event);
+export async function requireAuthRole(request: AppRequest, ...roles: UserRole[]): Promise<User> {
+  const user = await requireAuth(request);
   return requireRole(user, ...roles);
 }

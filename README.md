@@ -1,6 +1,6 @@
 # Vacation Management App
 
-A full-stack vacation request system: requesters submit, edit, and cancel their own leave; validators review the team queue and calendar; everyone can export approved time off. The backend is **Node.js + TypeScript + TypeORM + PostgreSQL** on the **Common Event Framework (CEF)** — not Express. The frontend is **Vue 3 + Pinia + Vue Router + Axios + shadcn-vue + Tailwind CSS**.
+A full-stack vacation request system: requesters submit, edit, and cancel their own leave; validators review the team queue and calendar; everyone can export approved time off. The backend is **Node.js + TypeScript + TypeORM + PostgreSQL** on a **Common Event Framework pattern** built from `node:http` and `node:events` — not Express, and not the `commoneventframework` npm package. The frontend is **Vue 3 + Pinia + Vue Router + Axios + shadcn-vue + Tailwind CSS**.
 
 This README is written so an evaluator can clone, run, test, and exercise every required behavior without reading the source first.
 
@@ -19,6 +19,7 @@ This README is written so an evaluator can clone, run, test, and exercise every 
 9. [Key technical decisions & trade-offs](#9-key-technical-decisions--trade-offs)
 10. [Known limitations & future improvements](#10-known-limitations--future-improvements)
 11. [How I used AI (Cursor)](#11-how-i-used-ai-cursor)
+12. [Key architectural benefits & caveats](#12-key-architectural-benefits--caveats)
 
 ---
 
@@ -28,15 +29,15 @@ This is a **monorepo with two fully independent packages**. They do not share ru
 
 ```
 vacation-mgmt-app/
-├── backend/                  # CEF HTTP API + TypeORM + Vitest
+├── backend/                  # native HTTP + EventEmitter API + TypeORM + Vitest
 │   ├── src/
-│   │   ├── root.yaml         # CEF route map (x-handler / x-inputParser)
-│   │   ├── index.ts          # handler() + local CEF server
-│   │   ├── handlers/         # HTTP adapters (auth, vacations)
+│   │   ├── server.ts         # node:http entry: parse request, emit domain event
+│   │   ├── eventBus.ts       # central EventEmitter bus
+│   │   ├── controllers/      # listeners for auth, vacations, audit side effects
 │   │   ├── services/         # VacationService, authService
 │   │   ├── entities/         # User, VacationRequest, VacationAuditLog
 │   │   ├── auth/             # JWT sign/verify + requireAuth / requireRole
-│   │   ├── http/             # JSON, CORS, AppError
+│   │   ├── http/             # routes, JSON, CORS, AppError
 │   │   └── utils/            # dates, workingDays, csv, ics
 │   └── src/seed.ts
 ├── frontend/                 # Vue 3 SPA
@@ -54,13 +55,27 @@ vacation-mgmt-app/
 | Piece | Choice |
 | --- | --- |
 | Runtime | Node.js + TypeScript |
-| HTTP | `commoneventframework` (CEF). Routes live in `src/root.yaml`. **No Express, cors, or helmet.** |
+| HTTP | Native `node:http` in `src/server.ts`. Routes live in `src/http/routes.ts`. **No Express, cors, helmet, or `commoneventframework` package.** |
+| Events | Central bus in `src/eventBus.ts` (`node:events` `EventEmitter`). `server.ts` parses method/URL/JSON and emits a domain event; controllers listen and reply. |
 | Database | Native PostgreSQL on `localhost:5432` + TypeORM (`synchronize: true` in development) |
 | Auth | Stateless JWT (`Authorization: Bearer <token>`), roles `REQUESTER` \| `VALIDATOR` |
 | Dates | PostgreSQL `DATE` columns stored and returned as `YYYY-MM-DD` strings |
 | Tests | Vitest against a real local database |
 
-Handlers call **direct service methods** (`vacationService.createRequest(...)`, `authService.register(...)`). There is no Command / CommandBus / ICommand layer.
+Request flow:
+
+```text
+HTTP request
+  → server.ts (node:http) parses URL, method, headers, query, JSON body
+  → matchRoute() maps METHOD + path to a domain event (e.g. vacation.create)
+  → eventBus.emitAsync(event, { request, reply })
+  → controller listener calls vacationService / authService
+  → reply(status, body) writes JSON + CORS headers
+```
+
+After a successful create/update/approve/reject, `VacationService` emits a follow-up event (`vacation.created`, `vacation.updated`, `vacation.approved`, `vacation.rejected`). `auditController` listens and writes `VacationAuditLog` without the HTTP controller knowing about persistence of the timeline.
+
+Controllers call **direct service methods** (`vacationService.createRequest(...)`, `authService.register(...)`). There is no Command / CommandBus / ICommand layer. `npm run build` compiles `eventBus.ts` → `dist/eventBus.js` and `server.ts` → `dist/server.js`.
 
 ### Frontend (`/frontend`)
 
@@ -156,11 +171,11 @@ The two folders **start independently**. You can run only the backend (curl/Post
 
 | Where | Command | What it does |
 | --- | --- | --- |
-| `/backend` | `npm run dev` | CEF local server with watch (`tsx watch … --local`) |
+| `/backend` | `npm run dev` | Native HTTP server with watch (`tsx watch src/server.ts`) |
 | `/backend` | `npm run seed` | Upsert demo users + sample vacations |
 | `/backend` | `npm test` | Vitest (business rules, HTTP, working days, register) |
-| `/backend` | `npm run codegen` | Regenerates `src/generated/HandlerRegistry.ts` from `root.yaml` |
-| `/backend` | `npm run build` | Codegen + `tsc` |
+| `/backend` | `npm run build` | `tsc` → `dist/server.js`, `dist/eventBus.js` |
+| `/backend` | `npm start` | Run the compiled server (`node dist/server.js`) |
 | `/frontend` | `npm run dev` | Vite dev server (`:5173`) |
 | `/frontend` | `npm run build` | `vue-tsc` + production bundle |
 
@@ -206,7 +221,7 @@ Unless noted, send `Authorization: Bearer <token>` and `Content-Type: applicatio
 | `GET` | `/api/vacations/calendar.ics` | JWT | Any | iCal of **approved** vacations in range |
 | `GET` | `/api/vacations/:id/ics` | JWT | Any | iCal for one **approved** request |
 
-JSON errors look like `{ "error": "…" }` with HTTP `400` / `401` / `403` / `404` / `409`. Export endpoints return JSON wrapping file text because CEF responses are JSON-encoded; the SPA turns them into downloads.
+JSON errors look like `{ "error": "…" }` with HTTP `400` / `401` / `403` / `404` / `409`. Export endpoints return JSON wrapping file text (`{ filename, content, mimeType }`); the SPA turns them into downloads.
 
 ---
 
@@ -321,14 +336,14 @@ curl -i -X POST http://localhost:3000/api/auth/register \
 
 ### CORS
 
-CEF does not use the `cors` npm package. Responses set:
+The native server does not use the `cors` npm package. Every response, including `OPTIONS` preflight, sets:
 
 - `Access-Control-Allow-Origin`: `FRONT_END_URL` (default `http://localhost:5173`)
 - `Access-Control-Allow-Methods`: `OPTIONS,GET,POST,PUT,PATCH,DELETE`
 - `Access-Control-Allow-Headers`: includes `Authorization` and `Content-Type`
 - `Access-Control-Allow-Credentials`: `true`
 
-CEF’s stock OPTIONS handler originally omitted **PATCH**, which broke browser approve/reject/edit (`axios` network error). `allowPatchCors()` wraps Node’s `http.createServer` so preflight always advertises `PATCH`. JSON responses also include PATCH in `Allow-Methods`.
+`OPTIONS` is handled in `server.ts` and always advertises `PATCH`, so browser approve/reject/edit preflights succeed.
 
 ### Other
 
@@ -354,8 +369,8 @@ Watch mode: `npm run test:watch`.
 | File | What it covers |
 | --- | --- |
 | `src/services/vacationService.test.ts` | Core business rules 1–6, listings/calendar, leave-allowance enforcement, coverage fields, audit trail |
-| `src/handlers/vacations.http.test.ts` | CEF HTTP: 401 without token, requester forbidden from list-all/approve, reject without comment, calendar hides `REJECTED`, balance + CSV export |
-| `src/handlers/auth.http.test.ts` | `POST /api/auth/register`: success + JWT, hashed password, duplicate `409`, invalid fields `400`, `role: VALIDATOR` still creates `REQUESTER` |
+| `src/controllers/vacations.http.test.ts` | HTTP events: 401 without token, requester forbidden from list-all/approve, reject without comment, calendar hides `REJECTED`, balance + CSV export |
+| `src/controllers/auth.http.test.ts` | `POST /api/auth/register`: success + JWT, hashed password, duplicate `409`, invalid fields `400`, `role: VALIDATOR` still creates `REQUESTER` |
 | `src/utils/workingDays.test.ts` | Mon–Fri working-day math vs calendar days (weekends, Fri–Mon spans, inverted ranges) |
 
 ### Business rules enforced in `VacationService` (and tested)
@@ -442,16 +457,17 @@ Watch mode: `npm run test:watch`.
 
 ## 9. Key technical decisions & trade-offs
 
-### Common Event Framework without Express or the Command pattern
+### Common Event Framework without Express, the CEF package, or the Command pattern
 
-Assignment constraints forbid Express (`express` / `cors` / `helmet`) and Command/CommandBus abstractions. The HTTP surface is:
+Assignment constraints forbid Express (`express` / `cors` / `helmet`) and Command/CommandBus abstractions. The HTTP surface is now a **hand-rolled Common Event Framework**:
 
-1. **`src/root.yaml`** — OpenAPI-shaped paths with `x-handler` and `x-inputParser`.
-2. **`cef-gen-handlers`** — writes `src/generated/HandlerRegistry.ts` (run via `node ./node_modules/commoneventframework/dist/script/generateHandlerRegistry.js`; the package’s `npx cef-gen-handlers` path does not always execute).
-3. **`handler()` in `src/index.ts`** — `buildCommonEvent` → parse input → call the handler → `jsonResponse`, mapping `AppError` to HTTP status.
-4. **Handlers** only parse HTTP and call **one service method**. Business rules live in `VacationService` / `authService`.
+1. **`src/server.ts`** — `http.createServer`. Parses URL, method, headers, query string, and JSON body with Node built-ins only.
+2. **`src/http/routes.ts`** — maps `METHOD + path` (including `:id`) to a domain event name such as `auth.login` or `vacation.approve`.
+3. **`src/eventBus.ts`** — singleton `EventEmitter`. `emitAsync` waits for async listeners so audit writes finish before the reply is returned.
+4. **`src/controllers/`** — register listeners. Each listener authenticates if needed, calls **one service method**, and replies through the `reply` callback on the event payload (the payload can also carry `res` in a future extension).
+5. **Follow-up events** — after create/update/approve/reject, the service emits `vacation.created` / `updated` / `approved` / `rejected`. `auditController` is a second listener that writes the activity timeline.
 
-**Trade-off:** CEF’s `Response` always JSON-stringifies the body, so CSV/ICS are returned as `{ filename, content, mimeType }` instead of raw `text/csv` / `text/calendar`. The SPA downloads a Blob. That is simpler than fighting the framework and still produces valid files. Local port wiring uses `process.argv[3]` because CEF’s `startDevServer` reads the port from argv, not `PORT` alone.
+**Trade-off:** CSV/ICS are still returned as `{ filename, content, mimeType }` JSON so the SPA can download a Blob without a second content-type path. Routing is a small in-repo table rather than a framework router — adding an endpoint means a route row plus a controller listener.
 
 ### `YYYY-MM-DD` strings in PostgreSQL `DATE` columns
 
@@ -490,9 +506,9 @@ Same-day trips are valid (`endDate >= startDate`). Adjacent trips are allowed wh
 | --- | --- | --- |
 | No public-holiday calendar | Working days are Mon–Fri only | Plug in a region-specific holiday list (or per-user locale) and subtract those days from `workingDays` / allowance |
 | No email or webhook on submit/approve/reject | Out of scope; audit log is in-app only | Transactional email or Slack webhook on status change |
-| JWT access token only (12h), no refresh rotation | Stateless CEF + local demo | Short-lived access + refresh tokens, or session revocation list |
+| JWT access token only (12h), no refresh rotation | Stateless JWT + local demo | Short-lived access + refresh tokens, or session revocation list |
 | TypeORM `synchronize: true` | Fast local iteration | Explicit migrations for any shared/staging environment |
-| CSV/ICS served as JSON wrappers | CEF `Response` JSON-encodes bodies | Stream raw files if CEF later supports custom content types |
+| CSV/ICS served as JSON wrappers | Keeps every API response JSON | Stream raw `text/csv` / `text/calendar` from `server.ts` |
 | Coverage does not block approve | Product choice | Optional “hard block if count ≥ N” policy per team |
 | No cancel/delete audit action | Spec listed CREATED/UPDATED/APPROVED/REJECTED only | `CANCELLED` log + soft-delete |
 | Single team, no departments | Seed is one company | Org units and coverage scoped by team |
@@ -513,11 +529,12 @@ Work was split into milestones, each with a prompt saved under [`.cursor/rules/p
 
 | Phase | Prompt | Outcome |
 | --- | --- | --- |
-| 1 | Auth + entities + seed, **no vacation endpoints yet** | TypeORM, CEF login/`me`, idempotent seed |
-| 2 | `VacationService` + CEF vacation routes + Vitest | Rules 1–6 enforced in the service layer |
+| 1 | Auth + entities + seed, **no vacation endpoints yet** | TypeORM, login/`me`, idempotent seed |
+| 2 | `VacationService` + vacation routes + Vitest | Rules 1–6 enforced in the service layer |
 | 3 | Vue SPA | Login, requester/validator/calendar, role guards |
 | 4 | Five custom features | Working days, allowance, coverage, audit, CSV/ICS |
 | 5 | Self-service `/signup` | Register endpoint, tests, public route |
+| 6 | Native CEF (`node:http` + EventEmitter) | Drop `commoneventframework`; controllers + `eventBus` + `server.ts` |
 
 [developer_log/](developer_log/) is the human-facing lab notebook: phase checklists (`phase1.MD` … `phase5/phase5.MD`), screenshots of the running UI, and sample CSV/ICS downloads. That folder is what I used to verify Cursor’s work against the assignment, not only what the model claimed it had done.
 
@@ -529,7 +546,7 @@ I also used **Gemini** to format and tighten prompts before pasting them into Cu
 
 Cursor’s default Node instinct is **Express** (`app.use(cors())`, `app.patch(...)`, middleware stacks). The rule file plus prompt wording blocked that, but two related mistakes still slipped through and had to be corrected in review:
 
-1. **Express-shaped HTTP and incomplete CORS.** Even on CEF, the generated OPTIONS/`Allow-Methods` list omitted **PATCH**. The Vue app’s approve/reject/edit calls then failed with Axios `Network Error` (the preflight never allowed PATCH). I did **not** add the `cors` package or Express. I kept CEF and wrapped Node’s `http.createServer` in `allowPatchCors()` so preflight advertises `OPTIONS,GET,POST,PUT,PATCH,DELETE`, matching `jsonResponse`. That is documented in `backend/src/http/cors.ts`.
+1. **Express-shaped HTTP and incomplete CORS.** The first CEF package integration omitted **PATCH** from OPTIONS/`Allow-Methods`. The Vue app’s approve/reject/edit calls then failed with Axios `Network Error`. I did **not** add the `cors` package or Express. Phase 6 replaced that stack with native `node:http`, and `server.ts` now answers preflight with `OPTIONS,GET,POST,PUT,PATCH,DELETE` directly.
 
 2. **UTC `Date` shifting `YYYY-MM-DD` by one day.** An early instinct is `new Date(row.startDate)` or letting `node-postgres` return DATE as a JS `Date` at UTC midnight. In a timezone behind UTC that becomes the **previous calendar day**, so a vacation on 8 December renders as the 7th and overlap checks lie. The correction is in `backend/src/config/dataSource.ts`:
 
@@ -539,9 +556,26 @@ types.setTypeParser(types.builtins.DATE, (value: string) => value);
 
 Columns stay TypeORM `date` **strings**. Comparisons use civil `YYYY-MM-DD` ordering only. Working-day math builds local `Date(y, m - 1, d)` from those strings so weekday index does not go through UTC.
 
-A smaller but similar catch: the installed npm package is **`commoneventframework`**, not `common-event-framework`, and `npx cef-gen-handlers` often no-ops (`isDirectExecution`). Codegen must be `npm run codegen` (the `node …/generateHandlerRegistry.js` script). I also had to splice `PORT` into `process.argv` because CEF’s local server reads the port from argv index 3, not from the env var alone.
+Those reviews are why the stack still matches the assignment constraints instead of a generic Express tutorial. Phase 6 went further and removed the third-party CEF package entirely.
 
-Those reviews are why the final stack still matches the assignment constraints instead of a generic Express tutorial.
+---
+
+## 12. Key architectural benefits & caveats
+
+### Benefits
+
+- **Zero HTTP-framework dependencies.** Request routing uses built-in `node:http` and `node:events`. There is no Express and no `commoneventframework` package, so the HTTP layer stays small and startup does not load a third-party server framework. (The app still uses libraries for Postgres, TypeORM, JWT, bcrypt, and dotenv — those are data/auth concerns, not the web framework.)
+- **Decoupled side effects.** Multiple listeners can react to the same event without modifying the core controller. Today `auditController` writes the activity timeline when `vacation.created` / `updated` / `approved` / `rejected` fire. Email, webhooks, or a cache invalidation listener could subscribe the same way.
+- **Controllers stay thin.** HTTP parsing and auth live in listeners; business rules stay in `VacationService` / `authService`.
+- **Native CORS and PATCH.** `server.ts` owns preflight, so browser clients are not blocked by a framework default that forgot `PATCH`.
+
+### Caveats
+
+- **You own the framework.** Routing, body-size limits, JSON parse errors, and 404s are implemented in-repo. There is no plugin ecosystem for rate limiting, multipart uploads, or OpenAPI generation.
+- **Listener order and errors.** `emitAsync` runs listeners concurrently with `Promise.all`. HTTP events currently have one controller listener that must call `reply`. If a listener throws outside the `listen()` wrapper, `server.ts` maps it to a JSON error. A missing `reply` becomes `500`.
+- **Audit depends on registration.** `registerControllers()` must run at process start (and in Vitest setup). If the audit listener is not registered, create/approve still succeed but the timeline stays empty.
+- **Not literally zero npm packages.** “Zero dependencies” applies to the **HTTP/event framework**. Persistence and password hashing still need `pg`, `typeorm`, `bcryptjs`, and `jsonwebtoken`.
+- **In-process bus only.** `EventEmitter` does not cross processes or survive restarts. It is not a durable queue.
 
 ---
 

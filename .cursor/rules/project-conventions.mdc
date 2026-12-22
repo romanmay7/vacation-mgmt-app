@@ -10,14 +10,13 @@ alwaysApply: true
 - Never share runtime source files across `/backend` and `/frontend` in ways that break standalone startup.
 
 # Hard Prohibitions (NEVER VIOLATE)
-1. **NO Express.js**: Do NOT install or import `express`, `cors`, `helmet`, or Express middleware/types anywhere. Use Node.js with the **Common Event Framework** (`common-event-framework` / CEF) for HTTP/event handling.
+1. **NO Express.js**: Do NOT install or import `express`, `cors`, `helmet`, or Express middleware/types anywhere. Use Node.js with the **Common Event Framework** pattern: `node:http` + `node:events` (`eventBus.ts` / `server.ts`). Do not depend on the `commoneventframework` npm package.
 2. **NO Docker**: Do NOT create `Dockerfile`, `docker-compose.yml`, or `.dockerignore`. Assume local PostgreSQL is running natively on `localhost:5432`.
 3. **NO Command Pattern**: Do NOT create `Command`, `CommandBus`, `CommandHandler`, or `ICommand` abstractions. Keep controllers/event handlers calling clean, direct service methods (`vacationService.createRequest(...)`, `vacationService.approveRequest(...)`).
 
 # Backend Conventions (`/backend`)
 - Runtime: Node.js + TypeScript.
-- Web/Event layer: Common Event Framework (CEF) only. Inspect `node_modules/common-event-framework` types/exports before writing handlers so imports and signatures match the installed version accurately.
-- Database: PostgreSQL + TypeORM (`User`, `VacationRequest`, and `VacationAuditLog` entities).
+- Web/Event layer: Common Event Framework pattern only (`node:http` server + central `EventEmitter` bus + controllers that listen for domain events). 
 - Auth: Stateless JWT (`Authorization: Bearer <token>`) with role enforcement (`REQUESTER` | `VALIDATOR`).
 - Dates: Store vacation dates as `DATE` (`YYYY-MM-DD` strings in TypeORM `date` columns) to prevent UTC timezone off-by-one shifts.
 - Business Rules (strictly enforced in service layer with clear HTTP 400/403/409 errors):

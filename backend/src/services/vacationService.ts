@@ -7,6 +7,7 @@ import { getTodayYmd, isValidYmd } from "../utils/dates";
 import { calendarDayCount, workingDayCount } from "../utils/workingDays";
 import { toCsv } from "../utils/csv";
 import { toIcsCalendar } from "../utils/ics";
+import { DomainEvents, eventBus, VacationAuditEvent } from "../eventBus";
 
 export type CreateVacationInput = {
   startDate: string;
@@ -182,6 +183,19 @@ async function auditRepo() {
   return (await getDataSource()).getRepository(VacationAuditLog);
 }
 
+async function emitAudit(payload: VacationAuditEvent): Promise<void> {
+  await eventBus.emitAsync(
+    payload.action === "CREATED"
+      ? DomainEvents.VACATION_CREATED
+      : payload.action === "UPDATED"
+        ? DomainEvents.VACATION_UPDATED
+        : payload.action === "APPROVED"
+          ? DomainEvents.VACATION_APPROVED
+          : DomainEvents.VACATION_REJECTED,
+    payload,
+  );
+}
+
 async function loadRequest(id: string): Promise<VacationRequest> {
   const request = await (await requestRepo()).findOne({
     where: { id },
@@ -191,23 +205,6 @@ async function loadRequest(id: string): Promise<VacationRequest> {
     throw new AppError(404, "Vacation request not found");
   }
   return request;
-}
-
-async function recordAudit(
-  vacationRequestId: string,
-  actorId: string,
-  action: VacationAuditAction,
-  note: string | null,
-): Promise<void> {
-  const repo = await auditRepo();
-  await repo.save(
-    repo.create({
-      vacationRequestId,
-      actorId,
-      action,
-      note,
-    }),
-  );
 }
 
 async function leaveUsage(
@@ -338,7 +335,12 @@ export class VacationService {
       }),
     );
 
-    await recordAudit(saved.id, actor.id, "CREATED", reason ?? `Requested ${startDate} to ${endDate}`);
+    await emitAudit({
+      vacationRequestId: saved.id,
+      actorId: actor.id,
+      action: "CREATED",
+      note: reason ?? `Requested ${startDate} to ${endDate}`,
+    });
     return toDto(await loadRequest(saved.id));
   }
 
@@ -427,7 +429,12 @@ export class VacationService {
     }
 
     await (await requestRepo()).save(request);
-    await recordAudit(request.id, actor.id, "UPDATED", `Changed to ${startDate} – ${endDate}`);
+    await emitAudit({
+      vacationRequestId: request.id,
+      actorId: actor.id,
+      action: "UPDATED",
+      note: `Changed to ${startDate} – ${endDate}`,
+    });
     return toDto(await loadRequest(request.id));
   }
 
@@ -449,7 +456,12 @@ export class VacationService {
     request.validatorComment = normalizeComment(comment);
     request.reviewedById = actor.id;
     await (await requestRepo()).save(request);
-    await recordAudit(request.id, actor.id, "APPROVED", request.validatorComment);
+    await emitAudit({
+      vacationRequestId: request.id,
+      actorId: actor.id,
+      action: "APPROVED",
+      note: request.validatorComment,
+    });
     return toDto(await loadRequest(request.id));
   }
 
@@ -468,7 +480,12 @@ export class VacationService {
     request.validatorComment = normalized;
     request.reviewedById = actor.id;
     await (await requestRepo()).save(request);
-    await recordAudit(request.id, actor.id, "REJECTED", normalized);
+    await emitAudit({
+      vacationRequestId: request.id,
+      actorId: actor.id,
+      action: "REJECTED",
+      note: normalized,
+    });
     return toDto(await loadRequest(request.id));
   }
 

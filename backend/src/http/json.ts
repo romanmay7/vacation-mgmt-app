@@ -1,29 +1,25 @@
-import { Response } from "commoneventframework";
-import { CommonEvent } from "commoneventframework/dist/types/commonEvent";
 import { AppError } from "./errors";
+import { AppRequest } from "./types";
 
-export function jsonResponse(statusCode: number, body: object) {
-  return new Response(statusCode, body, {
-    "Access-Control-Allow-Origin": process.env.FRONT_END_URL || "*",
-    "Access-Control-Allow-Methods": "OPTIONS,GET,POST,PUT,PATCH,DELETE",
-  });
-}
-
-export function parseJsonBody<T>(event: CommonEvent): T {
-  const parsed = parseJsonBodyOptional<T>(event);
+export function parseJsonBody<T>(request: AppRequest): T {
+  const parsed = parseJsonBodyOptional<T>(request);
   if (parsed === undefined) {
     throw new AppError(400, "Request body is required");
   }
   return parsed;
 }
 
-export function parseJsonBodyOptional<T>(event: CommonEvent): T | undefined {
-  if (event.body == null || event.body === "") {
+export function parseJsonBodyOptional<T>(request: AppRequest): T | undefined {
+  if (request.body !== undefined && request.body !== null && typeof request.body === "object") {
+    return request.body as T;
+  }
+
+  if (request.rawBody == null || request.rawBody === "") {
     return undefined;
   }
 
-  const raw = typeof event.body === "string" ? event.body : JSON.stringify(event.body);
-  if (!raw.trim()) {
+  const raw = request.rawBody.trim();
+  if (!raw) {
     return undefined;
   }
 
@@ -34,28 +30,25 @@ export function parseJsonBodyOptional<T>(event: CommonEvent): T | undefined {
   }
 }
 
-export function getQueryParam(event: CommonEvent, name: string): string | undefined {
-  const value = event.queryStringParameters?.[name];
+export function getQueryParam(request: AppRequest, name: string): string | undefined {
+  const value = request.query[name];
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-export function getPathParam(event: CommonEvent, name: string): string {
-  const value = event.pathParameters?.[name];
+export function getPathParam(request: AppRequest, name: string): string {
+  const value = request.params[name];
   if (!value) {
     throw new AppError(400, `Missing path parameter: ${name}`);
   }
   return value;
 }
 
-export function getHeader(event: CommonEvent, name: string): string | undefined {
-  const headers = event.headers ?? {};
+export function getHeader(request: AppRequest, name: string): string | undefined {
   const target = name.toLowerCase();
-
-  for (const [key, value] of Object.entries(headers)) {
+  for (const [key, value] of Object.entries(request.headers)) {
     if (key.toLowerCase() === target && typeof value === "string") {
       return value;
     }
   }
-
   return undefined;
 }

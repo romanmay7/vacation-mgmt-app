@@ -3,17 +3,15 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "tsx watch src/index.ts --local",
-    "codegen": "node ./node_modules/commoneventframework/dist/script/generateHandlerRegistry.js",
-    "build": "npm run codegen && tsc && cp src/root.yaml dist/root.yaml",
-    "start": "node dist/index.js --local",
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js",
     "seed": "tsx src/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
-    "commoneventframework": "^1.0.21",
     "dotenv": "^16.4.7",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.1",
